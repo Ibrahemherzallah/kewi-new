@@ -43,6 +43,10 @@ const productSchema = new mongoose.Schema({
     type: Number,
     required: true
   },
+  sortOrder: {
+    type: Number,
+    default: 0,
+  },
   gender: {
     type: String,
     required: false,

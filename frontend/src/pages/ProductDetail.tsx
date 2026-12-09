@@ -555,15 +555,24 @@ const ProductDetail = () => {
                   <Button variant="outline" size="icon" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>
                     -
                   </Button>
-                  <span className="w-12 text-center font-semibold">
-                    {quantity}
-                  </span>
+                  <input
+                      type="number"
+                      min={1}
+                      max={totalStock > 0 ? totalStock : undefined}
+                      value={quantity}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        if (isNaN(val) || val < 1) return setQuantity(1);
+                        if (totalStock > 0 && val > totalStock) return setQuantity(totalStock);
+                        setQuantity(val);
+                      }}
+                      className="w-16 text-center font-semibold border border-input rounded-md h-9 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
                   <Button variant="outline" size="icon" onClick={() =>
-                          setQuantity((q) =>
-                              totalStock > 0 ? Math.min(totalStock, q + 1) : q + 1
-                          )
-                      }
-                  >
+                      setQuantity((q) =>
+                          totalStock > 0 ? Math.min(totalStock, q + 1) : q + 1
+                      )
+                  }>
                     +
                   </Button>
                 </div>

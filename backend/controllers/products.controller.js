@@ -7,17 +7,36 @@ export const getProducts = async (req, res) => {
     try {
         const products = await Product.find()
             .populate('categoryId')
-            .populate('brandId');
+            .populate('brandId')
+            .sort({ sortOrder: 1, createdAt: -1 });  // 👈 add this
+
 
         res.json(products);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 };
+
+// productController.js
+export const updateProductOrder = async (req, res) => {
+    try {
+        const { sortOrder } = req.body;
+        const product = await Product.findByIdAndUpdate(
+            req.params.id,
+            { sortOrder: Number(sortOrder) },
+            { new: true }
+        );
+        if (!product) return res.status(404).json({ error: "Product not found" });
+        res.status(200).json(product);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
 export const getNewProducts = async (req, res) => {
     try {
         const products = await Product.find({ isNew: true })
-            .sort({ createdAt: -1 })
+            .sort({ sortOrder: 1, createdAt: -1 })
             .limit(20);
 
         res.status(200).json(products);
@@ -30,6 +49,7 @@ export const getFeaturedProducts = async (req, res) => {
     try {
         const products = await Product.find({ featured: true })
             .populate("categoryId")
+            .sort({ sortOrder: 1, createdAt: -1 })
             .populate("brandId");
 
         res.json(products);
@@ -62,7 +82,7 @@ export const getDiscountProducts = async (req, res) => {
         const products = await Product.find({ isOnSale: true })
             .populate("categoryId")
             .populate("brandId")
-            .sort({ createdAt: -1 });
+            .sort({ sortOrder: 1, createdAt: -1 })
         console.log("products" , products)
         res.json(products);
     } catch (err) {
@@ -76,7 +96,8 @@ export const getProductsByCategory = async (req, res) => {
         try {
             const products = await Product.find({ isSoon: true })
                 .populate('categoryId')
-                .populate('brandId');
+                .populate('brandId')
+                .sort({ sortOrder: 1, createdAt: -1 });  // ← add this
 
             res.json(products);
         } catch (error) {
@@ -92,13 +113,8 @@ export const getProductsByCategory = async (req, res) => {
                 ],
             })
                 .populate('categoryId')
-                .populate('brandId');
-
-            // Randomize (Fisher–Yates shuffle is better than sort(() => Math.random() - 0.5))
-            for (let i = products.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [products[i], products[j]] = [products[j], products[i]];
-            }
+                .populate('brandId')
+                .sort({ sortOrder: 1, createdAt: -1 });  // ← replaces the shuffle
 
             res.json(products);
         } catch (error) {
@@ -106,6 +122,7 @@ export const getProductsByCategory = async (req, res) => {
         }
     }
 };
+
 
 export const getRelatedProductsByCategory = async (req, res) => {
     const { categoryId } = req.params;
