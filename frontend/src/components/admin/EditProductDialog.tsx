@@ -1,21 +1,10 @@
 import { useEffect, useState, ChangeEvent, FormEvent } from "react";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Upload, X, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -26,7 +15,7 @@ import { storage } from "@/firebase.ts";
 
 const API_BASE = import.meta.env.VITE_ENV || "https://kewi.ps";
 const CATEGORIES_API = `${API_BASE}/admin/api/categories`;
-const BRANDS_API = `${API_BASE}/admin/brands`;
+const BRANDS_API = `${API_BASE}/admin/api/brands`;
 const PRODUCTS_API = `${API_BASE}/admin/api/products`;
 
 type Category = {
@@ -131,6 +120,7 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
         customerPrice: product.customerPrice?.toString() || "",
         wholesalerPrice: product.wholesalerPrice?.toString() || "",
         salePrice: product.salePrice?.toString() || "",
+        isNew: product.isNew ?? false,
     });
 
     // Sync when product changes
@@ -158,6 +148,7 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
             customerPrice: product.customerPrice?.toString() || "",
             wholesalerPrice: product.wholesalerPrice?.toString() || "",
             salePrice: product.salePrice?.toString() || "",
+            isNew: product.isNew ?? false,   // 👈 ADD THIS
         });
         setImagePreviews((product.image || []) as string[]);
         setIsMultiColor(!!product.isMultiColor);
@@ -175,7 +166,6 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
             return "normal";
         });
     }, [product]);
-
     // Load dropdown data
     useEffect(() => {
         const fetchData = async () => {
@@ -435,6 +425,15 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
                 imagesToSend = formData.image;
             }
 
+// 👇 Auto-fix soldOut based on stock
+            if (stockNumberToSend > 0 && isSoldOut) {
+                isSoldOut = false;
+                if (productStatus === "soldOut") setProductStatus("normal");
+            }
+            if (stockNumberToSend === 0) {
+                isSoldOut = true;
+            }
+
             const payload = {
                 name: formData.name,
                 description: formData.description,
@@ -497,7 +496,7 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
     const selectedCategory = categories.find(
         (c) => c._id === formData.categoryId
     );
-    const showBrandSelect = selectedCategory?.name === "حقائب اليد";
+    const showBrandSelect = selectedCategory?.name === "حقائب اليد" || selectedCategory?.name === "Kéwi bags";
 
     const toggleExtraCategory = (id: string) => {
         setFormData((prev) => ({
@@ -551,8 +550,8 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
                                 }
                             />
                             <span className="text-sm text-muted-foreground">
-                Multiple colors, each with its own stock & image
-              </span>
+                            Multiple colors, each with its own stock & image
+                          </span>
                         </div>
                     </div>
 
@@ -932,7 +931,7 @@ export const EditProductDialog: React.FC<EditProductDialogProps> = ({open, onOpe
                             <div className="flex items-center space-x-2">
                                 <Checkbox
                                     id="isNew"
-                                    checked={formData.isNew}
+                                    checked={formData.isNew}  // ✅ reads from formData
                                     onCheckedChange={(checked) => setFormData({ ...formData, isNew: checked === true })}
                                 />
                                 <Label htmlFor="isNew">New Arrival</Label>

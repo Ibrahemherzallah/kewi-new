@@ -3,13 +3,14 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useToast } from "@/hooks/use-toast";
 
 type BackendProduct = {
     _id: string;
     name?: string | { en: string; ar: string };
     image?: string[];
     customerPrice?: number;
+    salePrice?: number;
+    isOnSale?: boolean;
     color?: string;
     isMultiColor?: boolean;
     variants?: { color: string; stockNumber: number; image: string; _id?: string }[];
@@ -47,32 +48,58 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
         return product.color || null;
     };
 
+    const isSale = (p: BackendProduct) =>
+        !!p.isOnSale && typeof p.salePrice === "number" && p.salePrice > 0;
+
     useEffect(() => {
         const track = trackRef.current;
         if (!track || products.length === 0) return;
 
-        const pause = () => { pausedRef.current = true; };
-        const resume = () => { pausedRef.current = false; };
-        const resumeDelayed = () => { setTimeout(() => { pausedRef.current = false; }, 2000); };
+        let touchStartX = 0;
+        let isDragging = false;
 
-        track.addEventListener("mouseenter", pause);
-        track.addEventListener("mouseleave", resume);
-        track.addEventListener("touchstart", pause, { passive: true });
-        track.addEventListener("touchend", resumeDelayed, { passive: true });
+        const onMouseEnter = () => { pausedRef.current = true; };
+        const onMouseLeave = () => { pausedRef.current = false; };
 
-// AFTER
-        const isRTL = document.documentElement.dir === "rtl" || language === "ar";
+        const onTouchStart = (e: TouchEvent) => {
+            touchStartX = e.touches[0].clientX;
+            isDragging = false;
+            pausedRef.current = true;
+        };
+
+        const onTouchMove = (e: TouchEvent) => {
+            const deltaX = Math.abs(e.touches[0].clientX - touchStartX);
+            if (deltaX > 8) isDragging = true;
+        };
+
+        const onTouchEnd = () => {
+            if (isDragging) {
+                posRef.current = track.scrollLeft;
+                setTimeout(() => { pausedRef.current = false; }, 1500);
+            } else {
+                pausedRef.current = false;
+            }
+            isDragging = false;
+        };
+
+        const onDocumentTouch = (e: TouchEvent) => {
+            if (!track.contains(e.target as Node)) {
+                pausedRef.current = false;
+            }
+        };
+
+        track.addEventListener("mouseenter", onMouseEnter);
+        track.addEventListener("mouseleave", onMouseLeave);
+        track.addEventListener("touchstart", onTouchStart, { passive: true });
+        track.addEventListener("touchmove", onTouchMove, { passive: true });
+        track.addEventListener("touchend", onTouchEnd, { passive: true });
+        document.addEventListener("touchstart", onDocumentTouch, { passive: true });
 
         const scroll = () => {
             if (!pausedRef.current) {
+                posRef.current += 0.6;
                 const maxScroll = track.scrollWidth - track.clientWidth;
-                if (isRTL) {
-                    posRef.current -= 0.6;
-                    if (Math.abs(posRef.current) >= maxScroll) posRef.current = 0;
-                } else {
-                    posRef.current += 0.6;
-                    if (posRef.current >= maxScroll) posRef.current = 0;
-                }
+                if (posRef.current >= maxScroll) posRef.current = 0;
                 track.scrollLeft = posRef.current;
             }
             rafRef.current = requestAnimationFrame(scroll);
@@ -82,10 +109,12 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
 
         return () => {
             if (rafRef.current) cancelAnimationFrame(rafRef.current);
-            track.removeEventListener("mouseenter", pause);
-            track.removeEventListener("mouseleave", resume);
-            track.removeEventListener("touchstart", pause);
-            track.removeEventListener("touchend", resumeDelayed);
+            track.removeEventListener("mouseenter", onMouseEnter);
+            track.removeEventListener("mouseleave", onMouseLeave);
+            track.removeEventListener("touchstart", onTouchStart);
+            track.removeEventListener("touchmove", onTouchMove);
+            track.removeEventListener("touchend", onTouchEnd);
+            document.removeEventListener("touchstart", onDocumentTouch);
         };
     }, [products]);
 
@@ -113,7 +142,7 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                 </div>
             </div>
 
-            {/* Scroll track — full bleed, no container constraint */}
+            {/* Scroll track */}
             <div
                 ref={trackRef}
                 dir="ltr"
@@ -128,12 +157,13 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                     const image = getImage(product);
                     const color = getColor(product);
                     const name = getName(product);
+                    const onSale = isSale(product);
 
                     return (
                         <div
                             key={product._id}
                             className="flex-shrink-0 w-60 rounded-2xl border bg-card overflow-hidden
-                         transition-transform duration-200 hover:-translate-y-1 cursor-pointer"
+                                       transition-transform duration-200 hover:-translate-y-1 cursor-pointer"
                         >
                             {/* Image */}
                             <Link to={`/product/${product._id}`} className="block">
@@ -144,35 +174,59 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                                         className="w-full h-full object-cover"
                                         loading="lazy"
                                     />
-                                    {/* NEW badge */}
                                     <span
-                                        className="absolute top-2 left-2 text-[10px] font-medium
-                               bg-foreground text-background rounded-full px-2 py-0.5"
+                                        className={`absolute top-2 left-2 text-[10px] font-medium rounded-full px-2 py-0.5 ${
+                                            onSale
+                                                ? "bg-red-500 text-white"
+                                                : "bg-foreground text-background"
+                                        }`}
                                     >
-                    {language === "ar" ? "جديد" : "New"}
-                  </span>
+                                        {onSale
+                                            ? (language === "ar" ? "تخفيض" : "Sale")
+                                            : (language === "ar" ? "جديد" : "New")}
+                                    </span>
                                 </div>
                             </Link>
 
                             {/* Body */}
                             <div className="p-3">
                                 <p className="text-sm font-medium truncate mb-1">{name}</p>
-                                {color && (
-                                    <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
-                    <span
-                        className="inline-block w-2 h-2 rounded-full border"
-                        style={{ backgroundColor: color }}
-                    />
-                                        {color}
+
+                                {onSale ? (
+                                    <span className="inline-block text-[10px] font-medium bg-red-500 text-white rounded-full px-2 py-0.5 mb-2">
+                                        {language === "ar" ? "عرض خاص" : "on sale"}
+                                    </span>
+                                ) : (
+                                    color && (
+                                        <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1">
+                                            <span
+                                                className="inline-block w-2 h-2 rounded-full border"
+                                                style={{ backgroundColor: color }}
+                                            />
+                                            {color}
+                                        </p>
+                                    )
+                                )}
+
+                                {onSale ? (
+                                    <div className="mb-2">
+                                        <p className="text-base font-semibold text-red-500">
+                                            ₪{product.salePrice}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground line-through">
+                                            ₪{product.customerPrice ?? 0}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <p className="text-base font-semibold mb-2">
+                                        ₪{product.customerPrice ?? 0}
                                     </p>
                                 )}
-                                <p className="text-base font-semibold mb-2">
-                                    ₪{product.customerPrice ?? 0}
-                                </p>
+
                                 <button
                                     onClick={() => onAddToCart(product)}
                                     className="w-full text-xs py-1.5 rounded-lg border border-border
-                             hover:bg-muted transition-colors"
+                                               hover:bg-muted transition-colors"
                                 >
                                     {language === "ar" ? "أضف للسلة" : "Add to cart"}
                                 </button>

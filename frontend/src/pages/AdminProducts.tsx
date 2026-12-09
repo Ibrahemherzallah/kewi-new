@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Edit, Trash2, Package, ArrowLeft } from "lucide-react";
+import { Search, Edit, Trash2, Package, ArrowLeft, ArrowUp, ArrowDown } from "lucide-react";
 import { AddProductDialog } from "@/components/admin/AddProductDialog";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow,} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -26,9 +26,9 @@ type Product = {
   _id: string;
   name: string;
   description?: string;
-  id?: string; // internal ID
+  id?: string;
   image?: string[];
-  categoryId?: any; // can be string or populated object
+  categoryId?: any;
   brandId?: any;
   stockNumber?: number;
   gender?: string;
@@ -42,6 +42,7 @@ type Product = {
   isNew?: boolean;
   isSoon?: boolean;
   featured?: boolean;
+  sortOrder?: number;  // 👈 NEW
 };
 
 const AdminProducts = () => {
@@ -57,6 +58,10 @@ const AdminProducts = () => {
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+
+  // 👇 track which product's order input is being edited
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [orderInputValue, setOrderInputValue] = useState<string>("");
 
   const { toast } = useToast();
 
@@ -91,6 +96,54 @@ const AdminProducts = () => {
     fetchData();
   }, []);
 
+  // 👇 Move product up or down by swapping sortOrder with its neighbor
+  const moveProduct = async (product: Product, direction: "up" | "down") => {
+    const sorted = [...products].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const index = sorted.findIndex((p) => p._id === product._id);
+
+    const neighborIndex = direction === "up" ? index - 1 : index + 1;
+    if (neighborIndex < 0 || neighborIndex >= sorted.length) return;
+
+    const neighbor = sorted[neighborIndex];
+    const myOrder = product.sortOrder ?? index;
+    const neighborOrder = neighbor.sortOrder ?? neighborIndex;
+
+    try {
+      await Promise.all([
+        fetch(`${PRODUCTS_API}/${product._id}/order`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ sortOrder: neighborOrder }),
+        }),
+        fetch(`${PRODUCTS_API}/${neighbor._id}/order`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ sortOrder: myOrder }),
+        }),
+      ]);
+
+      fetchData();
+    } catch (err: any) {
+      toast({ title: "Error", description: "Failed to reorder", variant: "destructive" });
+    }
+  };
+
+  // 👇 Set a specific sortOrder number directly
+  const setProductOrder = async (product: Product, newOrder: number) => {
+    if (isNaN(newOrder)) return;
+    try {
+      const res = await fetch(`${PRODUCTS_API}/${product._id}/order`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sortOrder: newOrder }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      setEditingOrderId(null);
+      fetchData();
+    } catch (err: any) {
+      toast({ title: "Error", description: "Failed to set order", variant: "destructive" });
+    }
+  };
 
   const toggleFeatured = async (product: Product) => {
     try {
@@ -100,34 +153,22 @@ const AdminProducts = () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          featured: !product.featured,
-        }),
+        body: JSON.stringify({ featured: !product.featured }),
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to update product");
-      }
+      if (!res.ok) throw new Error(data.error || "Failed to update product");
 
       toast({
         title: "Updated",
-        description: !product.featured
-            ? "Product marked as featured"
-            : "Product removed from featured",
+        description: !product.featured ? "Product marked as featured" : "Product removed from featured",
       });
 
       fetchData();
     } catch (err: any) {
-      console.error(err);
-      toast({
-        title: "Error",
-        description: err.message || "Failed to update product",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: err.message || "Failed to update product", variant: "destructive" });
     }
   };
-
 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this product?")) return;
@@ -135,44 +176,22 @@ const AdminProducts = () => {
     try {
       const res = await fetch(`${PRODUCTS_API}/${id}`, {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       });
 
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to delete product");
 
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to delete product");
-      }
-
-      toast({
-        title: "Deleted",
-        description: "Product deleted successfully",
-      });
-
+      toast({ title: "Deleted", description: "Product deleted successfully" });
       fetchData();
     } catch (err: any) {
-      console.error(err);
-      toast({
-        title: "Error",
-        description: err.message || "Failed to delete product",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: err.message || "Failed to delete product", variant: "destructive" });
     }
   };
 
-  // helper to get category name from product.categoryId
   const getCategoryName = (product: Product): string => {
     if (!product.categoryId) return "—";
-
-    // populated object case
-    if (typeof product.categoryId === "object") {
-      return product.categoryId.name || "—";
-    }
-
-    // string id case: look up in categories state
+    if (typeof product.categoryId === "object") return product.categoryId.name || "—";
     const cat = categories.find((c) => c._id === product.categoryId);
     return cat?.name || "—";
   };
@@ -197,6 +216,11 @@ const AdminProducts = () => {
     return matchesSearch && matchesCategory;
   });
 
+  // sort filtered list by sortOrder for display
+  const displayProducts = [...filteredProducts].sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+  );
+
   return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
@@ -210,17 +234,14 @@ const AdminProducts = () => {
               </Link>
               <div>
                 <h1 className="text-3xl font-bold">Products Management</h1>
-                <p className="text-muted-foreground">
-                  Manage your product inventory
-                </p>
+                <p className="text-muted-foreground">Manage your product inventory</p>
               </div>
             </div>
             <AddProductDialog onProductCreated={fetchData} />
           </div>
 
-          {/* Filters row: Search + Category filter */}
+          {/* Filters */}
           <div className="mb-6 flex flex-col md:flex-row gap-4 md:items-center md:justify-between">
-            {/* Search */}
             <div className="relative max-w-md w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <Input
@@ -232,7 +253,6 @@ const AdminProducts = () => {
               />
             </div>
 
-            {/* Category Filter */}
             <div className="w-full md:w-64">
               <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value)}>
                 <SelectTrigger>
@@ -241,29 +261,24 @@ const AdminProducts = () => {
                 <SelectContent>
                   <SelectItem value="all">All categories</SelectItem>
                   {categories.map((cat) => (
-                      <SelectItem key={cat._id} value={cat._id}>
-                        {cat.name}
-                      </SelectItem>
+                      <SelectItem key={cat._id} value={cat._id}>{cat.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
 
-          {error && (
-              <p className="text-sm text-destructive mb-4">{error}</p>
-          )}
+          {error && <p className="text-sm text-destructive mb-4">{error}</p>}
 
           {/* Products Table */}
           <div className="bg-card rounded-lg border overflow-x-auto">
             {loading ? (
-                <div className="p-6 text-sm text-muted-foreground">
-                  Loading products...
-                </div>
+                <div className="p-6 text-sm text-muted-foreground">Loading products...</div>
             ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Order</TableHead>  {/* 👈 NEW */}
                       <TableHead>Image</TableHead>
                       <TableHead>Name</TableHead>
                       <TableHead>ID</TableHead>
@@ -274,22 +289,73 @@ const AdminProducts = () => {
                       <TableHead>Customer Price</TableHead>
                       <TableHead>Wholesaler Price</TableHead>
                       <TableHead>Sale Price</TableHead>
-                      <TableHead>Featured</TableHead>  {/* 👈 NEW */}
+                      <TableHead>Featured</TableHead>
                       <TableHead>Flags</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredProducts.map((product) => (
+                    {displayProducts.map((product, index) => (
                         <TableRow key={product._id}>
+
+                          {/* Order controls 👇 */}
+                          <TableCell>
+                            <div className="flex flex-col items-center gap-1">
+                              {/* Up / Down arrows */}
+                              <div className="flex gap-1">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    disabled={index === 0}
+                                    onClick={() => moveProduct(product, "up")}
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    disabled={index === displayProducts.length - 1}
+                                    onClick={() => moveProduct(product, "down")}
+                                >
+                                  <ArrowDown className="h-3 w-3" />
+                                </Button>
+                              </div>
+
+                              {/* Number input */}
+                              {editingOrderId === product._id ? (
+                                  <Input
+                                      type="number"
+                                      className="h-6 w-14 text-xs text-center px-1"
+                                      value={orderInputValue}
+                                      autoFocus
+                                      onChange={(e) => setOrderInputValue(e.target.value)}
+                                      onBlur={() => setProductOrder(product, Number(orderInputValue))}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") setProductOrder(product, Number(orderInputValue));
+                                        if (e.key === "Escape") setEditingOrderId(null);
+                                      }}
+                                  />
+                              ) : (
+                                  <span
+                                      className="text-xs text-muted-foreground cursor-pointer hover:text-foreground"
+                                      title="Click to set order number"
+                                      onClick={() => {
+                                        setEditingOrderId(product._id);
+                                        setOrderInputValue(String(product.sortOrder ?? index + 1));
+                                      }}
+                                  >
+                                  #{product.sortOrder ?? "—"}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+
                           {/* Image */}
                           <TableCell>
                             {product.image && product.image[0] ? (
-                                <img
-                                    src={product.image[0]}
-                                    alt={product.name}
-                                    className="h-12 w-12 object-cover rounded"
-                                />
+                                <img src={product.image[0]} alt={product.name} className="h-12 w-12 object-cover rounded" />
                             ) : (
                                 <div className="h-12 w-12 rounded bg-muted flex items-center justify-center text-xs text-muted-foreground">
                                   No image
@@ -298,15 +364,11 @@ const AdminProducts = () => {
                           </TableCell>
 
                           {/* Name */}
-                          <TableCell className="font-medium">
-                            {product.name}
-                          </TableCell>
+                          <TableCell className="font-medium">{product.name}</TableCell>
 
                           {/* ID */}
                           <TableCell>
-                            <Badge variant="outline">
-                              {product.id || "—"}
-                            </Badge>
+                            <Badge variant="outline">{product.id || "—"}</Badge>
                           </TableCell>
 
                           {/* Category */}
@@ -328,26 +390,20 @@ const AdminProducts = () => {
 
                           {/* Customer Price */}
                           <TableCell>
-                            {product.customerPrice != null
-                                ? `${product.customerPrice.toFixed(2)} ₪`
-                                : "—"}
+                            {product.customerPrice != null ? `${product.customerPrice.toFixed(2)} ₪` : "—"}
                           </TableCell>
 
                           {/* Wholesaler Price */}
                           <TableCell>
-                            {product.wholesalerPrice != null
-                                ? `${product.wholesalerPrice.toFixed(2)} ₪`
-                                : "—"}
+                            {product.wholesalerPrice != null ? `${product.wholesalerPrice.toFixed(2)} ₪` : "—"}
                           </TableCell>
 
                           {/* Sale Price */}
                           <TableCell>
-                            {product.salePrice != null
-                                ? `${product.salePrice.toFixed(2)} ₪`
-                                : "—"}
+                            {product.salePrice != null ? `${product.salePrice.toFixed(2)} ₪` : "—"}
                           </TableCell>
 
-                          {/* Featured toggle 👇 */}
+                          {/* Featured */}
                           <TableCell>
                             <Button variant={product.featured ? "default" : "outline"} size="sm" onClick={() => toggleFeatured(product)}>
                               {product.featured ? "Yes" : "No"}
@@ -357,42 +413,19 @@ const AdminProducts = () => {
                           {/* Flags */}
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
-                              {product.isOnSale && (
-                                  <Badge variant="secondary" className="text-xs">
-                                    On Sale
-                                  </Badge>
-                              )}
-                              {product.isSoldOut && (
-                                  <Badge variant="destructive" className="text-xs">
-                                    Sold Out
-                                  </Badge>
-                              )}
-                              {product.isSoon && (
-                                  <Badge variant="outline" className="text-xs">
-                                    Coming Soon
-                                  </Badge>
-                              )}
+                              {product.isOnSale && <Badge variant="secondary" className="text-xs">On Sale</Badge>}
+                              {product.isSoldOut && <Badge variant="destructive" className="text-xs">Sold Out</Badge>}
+                              {product.isSoon && <Badge variant="outline" className="text-xs">Coming Soon</Badge>}
                             </div>
                           </TableCell>
 
                           {/* Actions */}
                           <TableCell>
                             <div className="flex gap-2">
-                              <Button
-                                  variant="outline"
-                                  size="icon"
-                                  onClick={() => {
-                                    setSelectedProduct(product);
-                                    setEditOpen(true);
-                                  }}
-                              >
+                              <Button variant="outline" size="icon" onClick={() => { setSelectedProduct(product); setEditOpen(true); }}>
                                 <Edit className="h-4 w-4" />
                               </Button>
-                              <Button
-                                  variant="outline"
-                                  size="icon"
-                                  onClick={() => handleDelete(product._id)}
-                              >
+                              <Button variant="outline" size="icon" onClick={() => handleDelete(product._id)}>
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
@@ -400,13 +433,9 @@ const AdminProducts = () => {
                         </TableRow>
                     ))}
 
-                    {filteredProducts.length === 0 && !loading && (
+                    {displayProducts.length === 0 && !loading && (
                         <TableRow>
-                          {/* we now have 13 columns total */}
-                          <TableCell
-                              colSpan={13}
-                              className="text-center py-6 text-muted-foreground"
-                          >
+                          <TableCell colSpan={14} className="text-center py-6 text-muted-foreground">
                             No products found
                           </TableCell>
                         </TableRow>
@@ -417,7 +446,6 @@ const AdminProducts = () => {
           </div>
         </div>
 
-        {/* Edit dialog */}
         {selectedProduct && (
             <EditProductDialog
                 open={editOpen}
