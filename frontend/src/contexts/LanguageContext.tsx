@@ -81,7 +81,7 @@ const translations: Record<string, Record<Language, string>> = {
   'products.oldest': { en: 'Oldest', ar: 'الأقدم' , he: 'הכי ותיק'},
   'products.loading': { en: 'Loading products...', ar: 'جاري تحميل المنتجات...', he: 'טוען מוצרים...' },
   'products.noProducts': { en: 'No products found', ar: 'لم يتم العثور على منتجات' , he: 'לא נמצאו מוצרים'},
-
+  'products.inOrder':  { en: 'In Order', ar: 'بالترتيب' , he: 'לפי הסדר' },
   // Product Details
   'productDetails.backProducts': { en: 'Back to Products', ar: 'العودة للمنتجات', he: 'חזרה למוצרים' },
   'productDetails.noImage': { en: 'No image', ar: 'لا توجد صورة', he: 'אין תמונה' },
@@ -137,10 +137,12 @@ const translations: Record<string, Record<Language, string>> = {
   'categoryProducts.dropdown.random': {en: 'Random', ar: 'عشوائي', he: 'אַקרַאִי'},
   'categoryProducts.dropdown.loadingProducts': {en: 'Loading products...', ar: 'جاري تحميل المنتجات...', he: 'טוען מוצרים...'},
   'categoryProducts.dropdown.noProducts': {en: 'No products in this category', ar: 'لا توجد منتجات في هذا التصنيف', he: 'אין מוצרים בקטגוריה זו'},
+  'categoryProducts.dropdown.inOrder'  : { en: 'In Order', ar: 'بالترتيب' , he: 'לפי הסדר' },
 
 
 
-  // About
+
+// About
   'about.title': { en: 'About Us', ar: 'من نحن' , he: 'אודותינו'},
   'about.desc': { en: 'We provide the finest quality products to our customers worldwide', ar: 'نحن نقدم أفضل المنتجات عالية الجودة لعملائنا حول العالم' , he: 'אנו מספקים את המוצרים האיכותיים ביותר ללקוחותינו ברחבי העולם'},
   'about.ourStory': { en: 'Our Story', ar: 'قصتنا' , he: 'הסיפור שלנו'},

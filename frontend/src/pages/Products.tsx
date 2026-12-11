@@ -23,6 +23,8 @@ type ApiProduct = {
   customerPrice?: number;
   wholesalerPrice?: number;
   stockNumber?: number;
+  sortOrder?: number;
+  createdAt?: string;
 };
 type BackendProduct = {
   _id: string;
@@ -62,7 +64,7 @@ const Products = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sortType, setSortType] = useState<"random" | "newest" | "oldest">("random");
+  const [sortType, setSortType] = useState<"order" | "random" | "latest" | "oldest">("order");
 
   // ---- helpers for localization ----
   const getLocalizedName = (p: ApiProduct): string => {
@@ -149,6 +151,14 @@ const Products = () => {
 
   const sortProducts = (list: ApiProduct[]) => {
     const arr = [...list];
+
+    if (sortType === "order") {
+      return arr.sort((a, b) => {
+        const diff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+        if (diff !== 0) return diff;
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      });
+    }
 
     if (sortType === "random") {
       return arr.sort((a, b) => {
@@ -302,10 +312,10 @@ const Products = () => {
                 {categories.map((cat) => (
                     <button key={cat._id} onClick={() => handleCategoryClick(cat)} className="flex flex-col items-center group focus:outline-none">
                       <div className={["w-20 h-20 rounded-full overflow-hidden border-2 transition-all duration-300",
-                            selectedCategoryId === cat._id
-                                ? "border-primary shadow-lg scale-105"
-                                : "border-muted-foreground/20 group-hover:border-primary/80 group-hover:shadow-md",
-                          ].join(" ")}
+                        selectedCategoryId === cat._id
+                            ? "border-primary shadow-lg scale-105"
+                            : "border-muted-foreground/20 group-hover:border-primary/80 group-hover:shadow-md",
+                      ].join(" ")}
                       >
                         {cat.image ? (
                             <img src={cat.image} alt={cat.name} className="w-full h-full object-cover"/>
@@ -340,11 +350,14 @@ const Products = () => {
 
             {/* 🔽 Order Filter */}
             <div className="w-full md:w-56">
-              <Select value={sortType} onValueChange={(value) => setSortType(value)}>
+              <Select value={sortType} onValueChange={(value) => setSortType(value as typeof sortType)}>
                 <SelectTrigger className="h-11">
                   <SelectValue placeholder={t('products.sortProducts')}/>
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="order">
+                    {t('products.inOrder')}
+                  </SelectItem>
                   <SelectItem value="random">
                     {t('products.random')}
                   </SelectItem>

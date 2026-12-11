@@ -107,7 +107,6 @@ const Home = () => {
           fetch(PRODUCTS_API),
           fetch(NEW_PRODUCTS_API),
         ]);
-
         if (catRes.ok) {
           const cats: BackendCategory[] = await catRes.json();
           setCategories(cats);
@@ -115,7 +114,15 @@ const Home = () => {
 
         if (prodRes.ok) {
           const prods: BackendProduct[] = await prodRes.json();
-          setFeaturedProducts((prods || []).slice(0, 8).filter(Boolean));
+
+          // Fisher–Yates shuffle on a copy, then take 8
+          const shuffled = [...(prods || [])].filter(Boolean);
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          }
+
+          setFeaturedProducts(shuffled.slice(0, 8));
         }
 
         if (newProdRes.ok) {
