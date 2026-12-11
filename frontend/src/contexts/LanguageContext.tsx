@@ -305,7 +305,13 @@ const translations: Record<string, Record<Language, string>> = {
     he: 'אין כרגע הנחה פעילה'
   },
 
-
+  // New Arrivals
+  'newArrivals.title': { en: 'New Arrivals', ar: 'وصل حديثاً', he: 'חדש בחנות' },
+  'newArrivals.subtitle': { en: 'Just landed in store', ar: 'أحدث ما وصل إلى متجرنا', he: 'הגיע זה עתה אלינו' },
+  'newArrivals.viewAll': { en: 'View all', ar: 'عرض الكل', he: 'הצג הכל' },
+  'newArrivals.new': { en: 'New', ar: 'جديد', he: 'חדש' },
+  'newArrivals.onSale': { en: 'on sale', ar: 'عرض خاص', he: 'במבצע' },
+  'newArrivals.product': { en: 'Product', ar: 'منتج', he: 'מוצר' },
 
   'orderProgress.confirmReceived': { en: 'Confirm received', ar: "تأكيد الاستلام", he: 'אישור קבלת'},
   'orderProgress.confirmReceived.desc': { en: 'You will not receive loyalty points until you confirm you received the order.', ar: "لن تحصل على نقاط الولاء حتى تؤكد استلام الطلب", he: 'לא תקבלו נקודות נאמנות עד שתאשרו שקיבלתם את ההזמנה.'},

@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { ProductCard } from "@/components/ProductCard";
 import { useToast } from "@/hooks/use-toast";
@@ -11,6 +11,7 @@ import {trackMetaEvent} from "@/utils/metaPixel.ts";
 
 const API_BASE = import.meta.env.VITE_ENV || "https://kewi.ps";
 const PRODUCTS_API = `${API_BASE}/admin/api/products`;
+const NEW_PRODUCTS_API = `${API_BASE}/user/api/products/new`;
 const CATEGORIES_API = `${API_BASE}/admin/api/categories`;
 
 type ApiProduct = {
@@ -56,6 +57,8 @@ const Products = () => {
   const { toast } = useToast();
   const { t,language } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isNewFilter = searchParams.get("filter") === "new";
   const randomRankRef = useRef<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -96,20 +99,27 @@ const Products = () => {
         setLoading(true);
         setError(null);
 
-        const cache = localStorage.getItem("products_cache");
-        const cacheTime = localStorage.getItem("products_cache_time");
-
         let productsData: ApiProduct[] = [];
 
-        // ✅ Use cache for products if valid
-        if (cache && cacheTime && Date.now() - Number(cacheTime) < 10 * 60 * 1000) {
-          productsData = JSON.parse(cache);
+        if (isNewFilter) {
+          // New arrivals: always fresh, never touches the products cache
+          const newRes = await fetch(NEW_PRODUCTS_API);
+          if (!newRes.ok) throw new Error("Failed to fetch new products");
+          productsData = await newRes.json();
         } else {
-          const prodRes = await fetch(PRODUCTS_API);
-          productsData = await prodRes.json();
+          const cache = localStorage.getItem("products_cache");
+          const cacheTime = localStorage.getItem("products_cache_time");
 
-          localStorage.setItem("products_cache", JSON.stringify(productsData));
-          localStorage.setItem("products_cache_time", Date.now().toString());
+          // ✅ Use cache for products if valid
+          if (cache && cacheTime && Date.now() - Number(cacheTime) < 10 * 60 * 1000) {
+            productsData = JSON.parse(cache);
+          } else {
+            const prodRes = await fetch(PRODUCTS_API);
+            productsData = await prodRes.json();
+
+            localStorage.setItem("products_cache", JSON.stringify(productsData));
+            localStorage.setItem("products_cache_time", Date.now().toString());
+          }
         }
 
         setProducts(productsData);
@@ -129,7 +139,7 @@ const Products = () => {
     };
 
     fetchData();
-  }, []);
+  }, [isNewFilter]);
 
   useEffect(() => {
     const onScroll = () => {
