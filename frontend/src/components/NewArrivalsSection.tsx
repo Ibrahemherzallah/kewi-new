@@ -22,14 +22,14 @@ type Props = {
 };
 
 export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
-    const { language } = useLanguage();
+    const { language, t } = useLanguage();
     const trackRef = useRef<HTMLDivElement>(null);
     const posRef = useRef(0);
     const pausedRef = useRef(false);
     const rafRef = useRef<number>();
     const needsSyncRef = useRef(false);
     const getName = (product: BackendProduct) => {
-        if (!product.name) return language === "ar" ? "منتج" : "Product";
+        if (!product.name) return t('newArrivals.product');
         if (typeof product.name === "string") return product.name;
         return product.name[language as "en" | "ar"] || product.name.en || "";
     };
@@ -151,15 +151,15 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                 <div className="flex items-end justify-between mb-6">
                     <div>
                         <h2 className="text-3xl font-bold mb-1">
-                            {language === "ar" ? "وصل حديثاً" : "New Arrivals"}
+                            {t('newArrivals.title')}
                         </h2>
                         <p className="text-sm text-muted-foreground">
-                            {language === "ar" ? "أحدث ما وصل إلى متجرنا" : "Just landed in store"}
+                            {t('newArrivals.subtitle')}
                         </p>
                     </div>
                     <Link to="/products?filter=new">
                         <Button variant="ghost" size="sm" className="gap-1 text-primary">
-                            {language === "ar" ? "عرض الكل" : "View all"}
+                            {t('newArrivals.viewAll')}
                             <ArrowRight className={`h-4 w-4 ${language !== "en" ? "rotate-180" : ""}`} />
                         </Button>
                     </Link>
@@ -206,9 +206,7 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                                                 : "bg-foreground text-background"
                                         }`}
                                     >
-                                        {onSale
-                                            ? (language === "ar" ? "تخفيض" : "Sale")
-                                            : (language === "ar" ? "جديد" : "New")}
+                                        {onSale ? t('productCard.sale') : t('newArrivals.new')}
                                     </span>
                                 </div>
                             </Link>
@@ -219,7 +217,7 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
 
                                 {onSale ? (
                                     <span className="inline-block text-[10px] font-medium bg-red-500 text-white rounded-full px-2 py-0.5 mb-2">
-                                        {language === "ar" ? "عرض خاص" : "on sale"}
+                                        {t('newArrivals.onSale')}
                                     </span>
                                 ) : (
                                     color && (
@@ -253,7 +251,7 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                                     className="w-full text-xs py-1.5 rounded-lg border border-border
                                                hover:bg-muted transition-colors"
                                 >
-                                    {language === "ar" ? "أضف للسلة" : "Add to cart"}
+                                    {t('product.addToCart')}
                                 </button>
                             </div>
                         </div>
