@@ -27,7 +27,7 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
     const posRef = useRef(0);
     const pausedRef = useRef(false);
     const rafRef = useRef<number>();
-
+    const needsSyncRef = useRef(false);
     const getName = (product: BackendProduct) => {
         if (!product.name) return language === "ar" ? "منتج" : "Product";
         if (typeof product.name === "string") return product.name;
@@ -55,49 +55,72 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
         const track = trackRef.current;
         if (!track || products.length === 0) return;
 
+        const SPEED = 36; // pixels per second
+        let lastTime = 0;
         let touchStartX = 0;
         let isDragging = false;
+        let resumeTimer: ReturnType<typeof setTimeout> | null = null;
 
-        const onMouseEnter = () => { pausedRef.current = true; };
-        const onMouseLeave = () => { pausedRef.current = false; };
+        const clearResumeTimer = () => {
+            if (resumeTimer) {
+                clearTimeout(resumeTimer);
+                resumeTimer = null;
+            }
+        };
+
+        const pause = () => {
+            clearResumeTimer();
+            pausedRef.current = true;
+            needsSyncRef.current = true; // re-read the real position when resuming
+        };
+
+        const resumeAfter = (ms: number) => {
+            clearResumeTimer();
+            resumeTimer = setTimeout(() => {
+                pausedRef.current = false;
+            }, ms);
+        };
+
+        const onMouseEnter = () => pause();
+        const onMouseLeave = () => resumeAfter(0);
 
         const onTouchStart = (e: TouchEvent) => {
             touchStartX = e.touches[0].clientX;
             isDragging = false;
-            pausedRef.current = true;
+            pause();
         };
 
         const onTouchMove = (e: TouchEvent) => {
-            const deltaX = Math.abs(e.touches[0].clientX - touchStartX);
-            if (deltaX > 8) isDragging = true;
+            if (Math.abs(e.touches[0].clientX - touchStartX) > 8) isDragging = true;
         };
 
         const onTouchEnd = () => {
-            if (isDragging) {
-                posRef.current = track.scrollLeft;
-                setTimeout(() => { pausedRef.current = false; }, 1500);
-            } else {
-                pausedRef.current = false;
-            }
+            // after a swipe, wait for the finger momentum to finish
+            resumeAfter(isDragging ? 2500 : 0);
             isDragging = false;
         };
 
-        const onDocumentTouch = (e: TouchEvent) => {
-            if (!track.contains(e.target as Node)) {
-                pausedRef.current = false;
-            }
-        };
-
-        track.addEventListener("mouseenter", onMouseEnter);
-        track.addEventListener("mouseleave", onMouseLeave);
+        // mouse hover only on devices that really have a mouse
+        const hasHover = window.matchMedia("(hover: hover)").matches;
+        if (hasHover) {
+            track.addEventListener("mouseenter", onMouseEnter);
+            track.addEventListener("mouseleave", onMouseLeave);
+        }
         track.addEventListener("touchstart", onTouchStart, { passive: true });
         track.addEventListener("touchmove", onTouchMove, { passive: true });
         track.addEventListener("touchend", onTouchEnd, { passive: true });
-        document.addEventListener("touchstart", onDocumentTouch, { passive: true });
+        track.addEventListener("touchcancel", onTouchEnd, { passive: true });
 
-        const scroll = () => {
+        const scroll = (time: number) => {
+            const dt = lastTime ? Math.min(time - lastTime, 50) : 16;
+            lastTime = time;
+
             if (!pausedRef.current) {
-                posRef.current += 0.6;
+                if (needsSyncRef.current) {
+                    posRef.current = track.scrollLeft;
+                    needsSyncRef.current = false;
+                }
+                posRef.current += (SPEED * dt) / 1000;
                 const maxScroll = track.scrollWidth - track.clientWidth;
                 if (posRef.current >= maxScroll) posRef.current = 0;
                 track.scrollLeft = posRef.current;
@@ -109,12 +132,13 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
 
         return () => {
             if (rafRef.current) cancelAnimationFrame(rafRef.current);
+            clearResumeTimer();
             track.removeEventListener("mouseenter", onMouseEnter);
             track.removeEventListener("mouseleave", onMouseLeave);
             track.removeEventListener("touchstart", onTouchStart);
             track.removeEventListener("touchmove", onTouchMove);
             track.removeEventListener("touchend", onTouchEnd);
-            document.removeEventListener("touchstart", onDocumentTouch);
+            track.removeEventListener("touchcancel", onTouchEnd);
         };
     }, [products]);
 
@@ -151,6 +175,7 @@ export const NewArrivalsSection = ({ products, onAddToCart }: Props) => {
                     scrollbarWidth: "none",
                     msOverflowStyle: "none",
                     WebkitOverflowScrolling: "touch",
+                    overscrollBehaviorX: "contain",
                 }}
             >
                 {products.map((product) => {

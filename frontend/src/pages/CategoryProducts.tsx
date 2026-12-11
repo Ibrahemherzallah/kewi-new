@@ -28,6 +28,7 @@ type ApiProduct = {
     stockNumber?: number;
     size?: string;
     isSoldOut?: boolean; // ← add this
+    sortOrder?: number;
 };
 type BackendProduct = {
     _id: string;
@@ -69,7 +70,7 @@ const CategoryProducts = () => {
     const searchQuery = searchParams.get("search") || "";
     const selectedBrand = searchParams.get("brand") || "all";
     const selectedSize = searchParams.get("size") || "all";
-    const sortOrder = searchParams.get("sort") || "latest";
+    const sortOrder = searchParams.get("sort") || "order";
     const [products, setProducts] = useState<ApiProduct[]>([]);
     const [category, setCategory] = useState<Category | null>(null);
     const [brands, setBrands] = useState<Brand[]>([]);
@@ -218,6 +219,11 @@ const CategoryProducts = () => {
             }
             const aTime = new Date((a as any).createdAt || 0).getTime();
             const bTime = new Date((b as any).createdAt || 0).getTime();
+            if (sortOrder === "order") {
+                const diff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+                if (diff !== 0) return diff;
+                return bTime - aTime;
+            }
             if (sortOrder === "latest") return bTime - aTime;
             if (sortOrder === "oldest") return aTime - bTime;
             return 0;
@@ -443,6 +449,9 @@ const CategoryProducts = () => {
                                     <SelectValue placeholder={t('categoryProducts.dropdown.orderProducts')}/>
                                 </SelectTrigger>
                                 <SelectContent>
+                                    <SelectItem value="order">
+                                        {t('categoryProducts.dropdown.inOrder')}
+                                    </SelectItem>
                                     <SelectItem value="latest">
                                         {t('categoryProducts.dropdown.newest')}
                                     </SelectItem>

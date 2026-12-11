@@ -192,7 +192,8 @@ export const addProduct = async (req, res) => {
 
         // helper for booleans (string or real boolean)
         const toBool = (val) => val === true || val === "true";
-
+        const lastProduct = await Product.findOne().sort({ sortOrder: -1 }).select("sortOrder");
+        const nextSortOrder = (lastProduct?.sortOrder ?? -1) + 1;
         // ----------------------------
         // Normalise multi-color flag
         // ----------------------------
@@ -240,7 +241,7 @@ export const addProduct = async (req, res) => {
             description: description || "",
             id: id || "",
             stockNumber: finalStockNumber,
-
+            sortOrder: nextSortOrder,
             categoryId: mongoose.Types.ObjectId.isValid(categoryId)
                 ? new mongoose.Types.ObjectId(categoryId)
                 : null,
